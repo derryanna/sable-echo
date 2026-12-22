@@ -229,7 +229,10 @@ Written with `ctx.writeExtensionField(characterId, 'regex_scripts', scripts)`
 where `scripts` = the character's existing `data.extensions.regex_scripts`
 with our entries (by id prefix) replaced; the character's avatar is added to
 `extension_settings.character_allowed_regex` (SillyTavern's own opt-in list)
-when the first script is installed. Removing a ban or switching `regex` off
+when the first script is installed. That list allows all scripts of a card at once: when the
+card holds scripts that are not ours and is not on the list yet, `setRegex` changes nothing and
+resolves to `{ confirm: n }`; the editor asks, and only a yes (`{ allow: true }`) adds the avatar.
+A later write (a new alternative) never adds it by itself. Removing a ban or switching `regex` off
 removes the script. Patterns never get a regex. Group chats: regex actions are
 disabled with a hint. Default mode `'prompt'` (the model stops seeing its own
 tic in the history; the user still sees the original text). A one-line hint in

@@ -199,7 +199,7 @@ test('regex writes are scoped, preserve other scripts, opt in avatar, update alt
     const { runtime: r, ctx, calls } = setup(t);
     ctx.characters[0].data.extensions.regex_scripts = [{ id: 'other', findRegex: '/keep/' }];
     r.banText('the lamp guttered'); const id = r.snapshot().bans[0].id;
-    await r.setRegex(id, true, 'prompt');
+    await r.setRegex(id, true, 'prompt', undefined, { allow: true });
     assert.deepEqual(ctx.extensionSettings.character_allowed_regex, ['keeper.png']);
     assert.equal(calls.fields.at(-1)[0], 0);
     assert.equal(calls.fields.at(-1)[1], 'regex_scripts');
@@ -208,6 +208,37 @@ test('regex writes are scoped, preserve other scripts, opt in avatar, update alt
     assert.equal(calls.fields.at(-1)[2][1].replaceString, 'a candle flickered');
     await r.unban(id);
     assert.deepEqual(calls.fields.at(-1)[2], [{ id: 'other', findRegex: '/keep/' }]);
+});
+
+test('a card with regexes of its own is never allowed without a yes: install, scope move, later edits', async t => {
+    const { runtime: r, ctx, calls } = setup(t), other = { id: 'other', findRegex: '/keep/' };
+    const card = ctx.characters[0].data.extensions, allowed = () => ctx.extensionSettings.character_allowed_regex ?? [];
+    card.regex_scripts = [other];
+    r.banText('the lamp guttered'); const id = r.snapshot().bans[0].id, ban = () => r.snapshot().bans[0];
+    assert.deepEqual(await r.setRegex(id, true, 'prompt'), { confirm: 1 });
+    assert.equal(ban().regex, false, 'nothing changed');
+    assert.equal(calls.fields.length, 0);
+    assert.deepEqual(allowed(), []);
+    // The global list needs no permission; moving the script into the card does.
+    assert.equal(await r.setRegex(id, true, 'prompt', 'global'), undefined);
+    assert.deepEqual(await r.setRegex(id, true, 'prompt', 'character'), { confirm: 1 });
+    assert.equal(ban().regexScope, 'global');
+    assert.deepEqual(allowed(), []);
+    assert.equal(await r.setRegex(id, true, 'prompt', 'character', { allow: true }), undefined);
+    assert.deepEqual(card.regex_scripts.map(s => s.id), ['other', `sable-echo:${id}`]);
+    assert.deepEqual(allowed(), ['keeper.png']);
+    // Allowed already: no question. Permission taken back in SillyTavern: an edit does not give it again.
+    assert.equal(await r.setRegex(id, true, 'both'), undefined);
+    ctx.extensionSettings.character_allowed_regex = [];
+    await r.setAlt(id, 'a candle flickered');
+    assert.equal(card.regex_scripts[1].replaceString, 'a candle flickered');
+    assert.deepEqual(allowed(), []);
+    assert.equal(await r.setRegex(id, false, 'both'), undefined, 'switching off never asks');
+    assert.deepEqual(card.regex_scripts, [other]);
+    // A card without scripts of its own opts in as before.
+    card.regex_scripts = [];
+    assert.equal(await r.setRegex(id, true, 'both'), undefined);
+    assert.deepEqual(allowed(), ['keeper.png']);
 });
 
 test('alternatives require a cc profile, parse three lines, and record errors', async t => {

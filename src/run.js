@@ -3,7 +3,7 @@ import { ask, resolveHost } from './jev.js';
 import { QUESTIONS, questionsFor, buildState, readAnswers, rollingMeans, patternRows, colourFor } from './sensors.js';
 import * as decisions from './bans.js';
 import { buildBlock, estimateTokens, PATTERN_TEXT } from './block.js';
-import { scriptFor, mergeScripts, ownScripts } from './regex.js';
+import { scriptFor, mergeScripts, ownScripts, otherScripts } from './regex.js';
 import { loadSettings, saveSettings, characterRecord, SABLE_VISUAL_KEYS } from './settings.js';
 import { loadStore, putScore, dropAfter, entries, saveStore, cancelSaveStore } from './store.js';
 
@@ -122,7 +122,7 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
     // SPEC §8 + §16.2: character-scope scripts live in the card, global ones in SillyTavern's own list
     // (extension_settings.regex), which holds the global bans of every character. A store is written only
     // when our entries in it change, so a move writes both and a global-only edit never touches the card.
-    async function syncRegex(target, characterId, next, characters) {
+    async function syncRegex(target, characterId, next, characters, allow) {
         const local = scriptsOf(next.bans, 'character'), character = target.characters[characterId];
         const global = [...new Map(Object.values(characters).flatMap(r => scriptsOf(r.bans, 'global')).map(s => [s.id, s])).values()];
         const list = Array.isArray(target.extensionSettings.regex) ? target.extensionSettings.regex : null;
@@ -134,10 +134,26 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
         }
         const existing = character.data?.extensions?.regex_scripts;
         if (!same(existing, local)) await target.writeExtensionField(characterId, 'regex_scripts', mergeScripts(existing, local));
-        if (local.length) {
-            const allowed = target.extensionSettings.character_allowed_regex ??= [];
-            if (!allowed.includes(character.avatar)) { allowed.push(character.avatar); target.saveSettingsDebounced(); }
+        // The permission covers the whole card: with scripts of its author inside, only the user may give it.
+        if (local.length && !isAllowed(target, character) && (allow || !otherScripts(existing).length)) {
+            (target.extensionSettings.character_allowed_regex ??= []).push(character.avatar);
+            target.saveSettingsDebounced();
         }
+    }
+    const isAllowed = (target, character) => !!target.extensionSettings.character_allowed_regex?.includes(character?.avatar);
+    /** How many scripts of the card's author would start running along with ours; 0 = nothing to ask. */
+    function unasked(next) {
+        const character = ctx.characters[ctx.characterId];
+        return scriptsOf(next.bans, 'character').length && !isAllowed(ctx, character)
+            ? otherScripts(character.data?.extensions?.regex_scripts).length : 0;
+    }
+    /** Resolves to { confirm: n } and changes nothing when the card's own scripts need the user's word first. */
+    async function setRegex(id, value, mode = settings.regexDefault, scope, { allow = false } = {}) {
+        if (skip()) return;
+        const change = r => decisions.setRegex(r, id, value, mode, scope), next = change(record());
+        const ban = next.bans.find(b => b.id === id), others = value && !allow && ban?.regexScope === 'character' ? unasked(next) : 0;
+        if (others) return { confirm: others };
+        await regexChange(id, change, allow);
     }
     // SPEC §19.4: the Regex panel renders its list on load; SETTINGS_UPDATED lets anything listening refresh now.
     // Only when the host has that event type; a listener that throws must not fail the regex write.
@@ -146,14 +162,14 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
         if (!event) return;
         try { Promise.resolve(target.eventSource.emit(event)).catch(() => {}); } catch { /* nothing listens, or emit is missing */ }
     }
-    async function regexChange(id, fn) {
+    async function regexChange(id, fn, allow = false) {
         if (skip()) return;
         const target = ctx, characterId = ctx.characterId, next = fn(record());
         const operation = ++regexOperation;
         busy.regex = id;
         saveRecord(next);
         const characters = settings.characters;
-        const write = regexQueue.then(() => syncRegex(target, characterId, next, characters));
+        const write = regexQueue.then(() => syncRegex(target, characterId, next, characters, allow));
         regexQueue = write.catch(() => {});
         try { await write; }
         catch (e) { addLog({ kind: 'regex', status: 'failed', error: errorData(e) }); }
@@ -251,7 +267,7 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
         banPattern: id => addBan({ kind: 'pattern', text: id }), banText: text => addBan({ text }),
         unban: id => record().bans.find(b => b.id === id)?.regex ? regexChange(id, r => decisions.unban(r, id)) : changeRecord(decisions.unban, id),
         setAlt: (id, text) => record().bans.find(b => b.id === id)?.regex ? regexChange(id, r => decisions.setAlt(r, id, text)) : changeRecord(decisions.setAlt, id, text),
-        setRegex: (id, value, mode = settings.regexDefault, scope) => regexChange(id, r => decisions.setRegex(r, id, value, mode, scope)),
+        setRegex,
         markIntentional: text => changeRecord(decisions.markIntentional, text), unmarkIntentional: text => changeRecord(decisions.unmarkIntentional, text),
         hide: text => changeRecord(decisions.hide, text, ctx.chat.filter(narrator).length + 10, ctx.getCurrentChatId()), unhide: text => changeRecord(decisions.unhide, text),
         setInject: enabled => updateSettings({ inject: { enabled } }), setBlockLanguage: language => updateSettings({ inject: { language } }),

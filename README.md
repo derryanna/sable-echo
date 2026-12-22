@@ -49,7 +49,7 @@ Alternative suggestions are separate: when requested, the selected connection pr
 | Character card: `data.extensions.regex_scripts` | Scoped regex scripts with IDs prefixed `sable-echo:`. Other scripts are preserved. |
 | Memory only | Mined report and examples, plus the last five request-log entries. |
 
-Echo never writes `message.mes` or `message.extra`. Saved ban phrases and alternatives are decisions, not rewritten chat messages. Installing a regex also opts the character into SillyTavern's `character_allowed_regex` list.
+Echo never writes `message.mes` or `message.extra`. Saved ban phrases and alternatives are decisions, not rewritten chat messages. Installing a regex also opts the character into SillyTavern's `character_allowed_regex` list. That list allows every regex of a card at once, so when the card has regexes of its own and is not on it yet, Echo asks first.
 
 **Regex modes**
 
@@ -65,7 +65,7 @@ These transformations do not edit stored message text. Removing a ban or turning
 
 **The Regex panel list.** SillyTavern renders its Regex panel list when the page loads, so a script Echo writes (to the card or to the global list) is active immediately but is listed there only after a reload. Echo also emits `SETTINGS_UPDATED` after a global write for anything that listens to it.
 
-**Where the script lives.** Each ban has a scope: `character` (default) stores the script in the character card as a scoped regex and opts that character into SillyTavern's scoped-regex list, so the ban travels with the card and applies only to that character; `global` stores it in your SillyTavern global regex list and applies to every chat. The default scope is a setting («Регексы → Где хранить по умолчанию»), and the ban editor can switch an individual ban. Changing scope moves the script; Echo only ever touches scripts whose id starts with `sable-echo:`.
+**Where the script lives.** Each ban has a scope: `character` (default) stores the script in the character card as a scoped regex and opts that character into SillyTavern's scoped-regex list (with a question first when the card has regexes of its own), so the ban travels with the card and applies only to that character; `global` stores it in your SillyTavern global regex list and applies to every chat. The default scope is a setting («Регексы → Где хранить по умолчанию»), and the ban editor can switch an individual ban. Changing scope moves the script; Echo only ever touches scripts whose id starts with `sable-echo:`.
 
 **The injection block**
 

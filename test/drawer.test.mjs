@@ -1105,3 +1105,27 @@ test('SPEC §19.4: a successful regex install shows the reload note for 6 s; rem
   assert.equal(note(), null, 'a failed write shows no note');
   assert.equal(timers.filter(item => item.ms === 6000).length, 1);
 });
+
+test('a card with regexes of its own: the editor asks, «Отмена» changes nothing, «Разрешить все» installs', async t => {
+  const { $, $$, act, runtime } = setup(t);
+  const original = runtime.setRegex, seen = [];
+  runtime.setRegex = async (id, value, mode, scope, options) => {
+    seen.push([value, mode, scope, options]);
+    return options?.allow ? original(id, value, mode, scope) : { confirm: 2 };
+  };
+  const ask = () => $('[data-key="rx-ask"]');
+  $$('.st-echo-bt')[1].click(); act('rx');
+  assert.equal(ask(), null);
+  act('rx-install'); await flush();
+  assert.match(ask().textContent, /свои регексы: 2/);
+  assert.equal($('.st-echo-rx-saved[data-key="rx-saved"]'), null, 'no «saved» note');
+  assert.equal(runtime.snapshot().bans[1].regex, false);
+  act('rx-refuse'); await flush();
+  assert.equal(ask(), null);
+  assert.equal(seen.length, 1);
+  act('rx-install'); await flush();
+  act('rx-allow'); await flush();
+  assert.equal(ask(), null);
+  assert.equal(runtime.snapshot().bans[1].regex, true);
+  assert.deepEqual(seen, [[true, 'prompt', undefined, undefined], [true, 'prompt', undefined, undefined], [true, 'prompt', undefined, { allow: true }]]);
+});

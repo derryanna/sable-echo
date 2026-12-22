@@ -222,7 +222,7 @@ export function mountDrawer(runtime, { document = globalThis.document, language,
     manual: null, ban: null, focus: null, live: null,
     folds: new Set(), lists: new Set(), more: new Set(),
     cuts: new Map(), trim: new Set(), examples: new Set(), edits: new Map(),
-    alts: new Map(), suggestions: new Map(), rx: new Set(), cutHints: new Map(), altFailed: new Map(), rxNotes: new Map(),
+    alts: new Map(), suggestions: new Map(), rx: new Set(), cutHints: new Map(), altFailed: new Map(), rxNotes: new Map(), rxAsk: new Map(),
   };
   const timers = new Set(), cleanups = [];
   let disposed = false;
@@ -234,7 +234,7 @@ export function mountDrawer(runtime, { document = globalThis.document, language,
   function switched() {
     toastSerial++;
     Object.assign(ui, { toast: null, menu: null, ban: null, manual: null, live: null, focus: null });
-    for (const map of [ui.cuts, ui.edits, ui.alts, ui.suggestions, ui.cutHints, ui.altFailed, ui.rxNotes]) map.clear();
+    for (const map of [ui.cuts, ui.edits, ui.alts, ui.suggestions, ui.cutHints, ui.altFailed, ui.rxNotes, ui.rxAsk]) map.clear();
     for (const set of [ui.trim, ui.examples, ui.rx]) set.clear();
   }
 
@@ -408,10 +408,20 @@ export function mountDrawer(runtime, { document = globalThis.document, language,
     render();
   }
 
+  /** Every regex write of the editor. A card with scripts of its own is asked about first: the runtime answers
+   *  { confirm: n } and changes nothing, and the row shows the question until it is answered. */
+  async function setRegex(id, ...args) {
+    const origin = context;
+    ui.rxAsk.delete(id);
+    const result = await call('setRegex', id, ...args);
+    if (!disposed && origin === context && result?.confirm) { ui.rxAsk.set(id, { count: result.confirm, args }); render(); }
+    return result;
+  }
+
   /** The install toggle; after a successful install the regex row says the script shows up after a reload (§19.4). */
-  async function installRegex(item) {
+  async function installRegex(item, args = [!item.regex, modeOf(item)]) {
     const id = item.id, enabling = !item.regex, origin = context, previousLog = snap.log?.[0];
-    await call('setRegex', id, enabling, modeOf(item));
+    await setRegex(id, ...args);
     if (disposed || origin !== context || !enabling || !banById(id)?.regex) return;
     const failure = snap.log?.[0];
     if (failure !== previousLog && failure?.kind === 'regex' && failure.status === 'failed') return;
@@ -480,6 +490,11 @@ export function mountDrawer(runtime, { document = globalThis.document, language,
     suggest: data => { void suggest(data.id); },
     pick: data => { ui.alts.set(data.id, (ui.suggestions.get(data.id) ?? [])[Number(data.i)] ?? ''); },
     rx: data => toggle(ui.rx, data.id),
+    'rx-allow': data => {
+      const item = banById(data.id), ask = ui.rxAsk.get(data.id);
+      if (item && ask) void installRegex(item, [ask.args[0], ask.args[1], ask.args[2], { allow: true }]);
+    },
+    'rx-refuse': data => { ui.rxAsk.delete(data.id); },
     'rx-install': data => {
       const item = banById(data.id);
       if (item) void installRegex(item);
@@ -768,6 +783,11 @@ export function mountDrawer(runtime, { document = globalThis.document, language,
         h('p', { class: 'note' }, L('ban.scopeHint')),
         button('tog', { 'data-act': 'rx-install', 'data-id': id, 'aria-pressed': String(!!item.regex), disabled: group || saving },
           L(saving ? 'ban.saving' : scope === 'global' ? 'ban.installGlobal' : 'ban.install')),
+        ui.rxAsk.has(id) && h('div', { role: 'group', 'data-key': 'rx-ask' },
+          h('p', { class: 'note rx-saved', role: 'status' }, L('ban.allowAsk', { count: ui.rxAsk.get(id).count })),
+          h('div', { class: 'acts two' },
+            button('btn', { 'data-act': 'rx-allow', 'data-id': id }, L('ban.allowYes')),
+            button('btn', { 'data-act': 'rx-refuse', 'data-id': id }, L('drawer.cand.cancel')))),
         ui.rxNotes.has(id) && h('p', { class: 'note rx-saved', role: 'status', 'data-key': 'rx-saved' }, L('ban.regexNote')),
         group && h('p', { class: 'note' }, L('ban.groupRegex'))));
   }
@@ -964,8 +984,8 @@ export function mountDrawer(runtime, { document = globalThis.document, language,
     if (data.change === 'rx-mode' || data.change === 'rx-scope') {
       const item = banById(data.id);
       if (!item) return;
-      if (data.change === 'rx-mode') void call('setRegex', item.id, !!item.regex, field.value);
-      else void call('setRegex', item.id, !!item.regex, modeOf(item), field.value);
+      if (data.change === 'rx-mode') void setRegex(item.id, !!item.regex, field.value);
+      else void setRegex(item.id, !!item.regex, modeOf(item), field.value);
     } else if (data.view) {
       const spec = VIEW_SLIDERS.find(item => item.key === data.view), value = Number(field.value);
       if (spec && Number.isFinite(value)) slide(spec.key, value, true);

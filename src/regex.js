@@ -13,3 +13,5 @@ export const mergeScripts = (existing, scripts) => [...(existing ?? []).filter(s
 export const ourIds = existing => (existing ?? []).filter(ours).map(s => s.id);
 /** Our entries of a script list (card or global), in their order. */
 export const ownScripts = existing => (Array.isArray(existing) ? existing : []).filter(ours);
+/** Everybody else's entries, e.g. the ones the card's author shipped. */
+export const otherScripts = existing => (Array.isArray(existing) ? existing : []).filter(script => script && !ours(script));
