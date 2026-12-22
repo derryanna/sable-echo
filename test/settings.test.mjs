@@ -160,3 +160,24 @@ test('round 6: pinned is a boolean, false by default, normalized once', () => {
     assert.equal(saveSettings(ctx, { pinned: true }).pinned, true);
     assert.equal(saveSettings(ctx, { hints: false }).pinned, true, 'a patch of another key keeps it');
 });
+
+test('the Jev key is cleared when the address moves to another host, and kept otherwise', () => {
+    const ctx = { extensionSettings: {}, saveSettingsDebounced() {} };
+    const key = jev => saveSettings(ctx, { jev }).jev.apiKey;
+    assert.equal(key({ apiKey: 'first' }), 'first');
+    assert.equal(key({ enabled: true, model: 'other' }), 'first');
+    assert.equal(key({ host: 'rout' }), 'first', 'the same host again');
+    assert.equal(key({ host: 'openrouter' }), '');
+    assert.equal(key({ apiKey: 'second' }), 'second');
+    assert.equal(key({ host: 'custom' }), '', 'no address yet, still another service');
+    // Typed before the address: the key belongs to the address that follows.
+    assert.equal(key({ apiKey: 'third' }), 'third');
+    assert.equal(key({ endpoint: 'https://one.example/v1/decisions' }), 'third');
+    assert.equal(key({ endpoint: 'https://ONE.example/v2/decisions' }), 'third', 'another path on the same host');
+    assert.equal(key({ endpoint: 'https://one.example:8443/v2/decisions' }), '', 'another port is another service');
+    assert.equal(key({ endpoint: 'https://two.example/decisions', apiKey: 'fourth' }), 'fourth', 'a new key in the same write stays');
+    assert.equal(key({ endpoint: '/decisions' }), '');
+    assert.equal(key({ apiKey: 'fifth' }), 'fifth');
+    assert.equal(key({ endpoint: '/other' }), 'fifth');
+    assert.equal(ctx.extensionSettings.sableEcho.jev.apiKey, 'fifth');
+});

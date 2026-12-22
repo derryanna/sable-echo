@@ -1,5 +1,6 @@
 import { normalizeRecord, emptyRecord } from './bans.js';
 import { DEFAULT_THRESHOLDS, QUESTIONS } from './sensors.js';
+import { hostName } from './jev.js';
 
 export const DEFAULTS = {
     enabled: true, language: 'ru', miner: { replies: 60, minChars: 200, minDf: 3, top: 12 },
@@ -92,7 +93,10 @@ function merge(base, patch) {
     }));
 }
 export function saveSettings(ctx, patch) {
-    const next = normalizeSettings(merge(normalizeSettings(ctx.extensionSettings.sableEcho), patch));
+    const previous = normalizeSettings(ctx.extensionSettings.sableEcho), next = normalizeSettings(merge(previous, patch));
+    // A key belongs to the host it was typed for: another host never gets it.
+    const from = hostName(previous.jev);
+    if (from && from !== hostName(next.jev) && next.jev.apiKey === previous.jev.apiKey) next.jev.apiKey = '';
     ctx.extensionSettings.sableEcho = next;
     ctx.saveSettingsDebounced();
     return next;

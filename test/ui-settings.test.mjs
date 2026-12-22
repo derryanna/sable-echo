@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { mountSettings, fitWithin, downscaleImage, encodeImageFile, formatValue, BG_MAX_SIDE, BG_QUALITY } from '../src/ui/settings.js';
-import { BG_MAX_LENGTH } from '../src/settings.js';
+import { BG_MAX_LENGTH, normalizeSettings } from '../src/settings.js';
+import { createRuntime } from '../src/run.js';
+import { createFakeST } from './fakes/st.mjs';
 import { createFakeRuntime } from './fakes/runtime.mjs';
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/snapshot.json', import.meta.url)));
 function setup(t, options = {}, fake = {}) {
@@ -422,4 +424,25 @@ test('SPEC §19.2–§19.3: the appearance group order with the size hints, the 
   assert.deepEqual([...english.document.querySelectorAll('[data-group=visual] .st-echo-settings-hint')].slice(0, 4).map(node => node.textContent),
     ['the whole panel', 'the font only', 'height of word chips and the buttons next to them', 'air between elements']);
   assert.match(english.find('visual.phoneFull').parentElement.textContent, /Full screen on phones/);
+});
+
+test('changing the host says that the key was cleared; the real runtime sends nothing to the new one', async t => {
+  const fake = createFakeST(), sent = [];
+  fake.ctx.extensionSettings.sableEcho = normalizeSettings({ language: 'en', jev: { apiKey: 'test-key', enabled: true } });
+  const runtime = createRuntime(fake.getContext, { fetch: async (url, init) => { sent.push([url, init.headers.Authorization]); throw new Error('offline'); } });
+  const dom = new JSDOM('<div id="extensions_settings2"></div>', { pretendToBeVisual: true }), document = dom.window.document;
+  const ui = mountSettings(runtime, { document });
+  t.after(() => { ui.unmount(); runtime.dispose(); dom.window.close(); });
+  const change = async (name, value) => { const input = document.querySelector(`[name="${name}"]`); input.value = value; input.dispatchEvent(new dom.window.Event('change')); await tick(); };
+  const note = () => document.querySelector('[data-result=jev]').textContent;
+  await change('jev.host', 'custom');
+  assert.match(note(), /key was cleared/);
+  assert.equal(document.querySelector('[name="jev.apiKey"]').value, '');
+  await change('jev.endpoint', 'https://two.example/decisions'); await change('jev.model', 'local-model');
+  const id = fake.add('Synthetic narration. '.repeat(20));
+  await fake.emit('CHARACTER_MESSAGE_RENDERED', id); await tick();
+  assert.deepEqual(sent, []);
+  await change('jev.apiKey', 'new-key');
+  await fake.emit('MESSAGE_SWIPED', id); await tick();
+  assert.deepEqual(sent, [['https://two.example/decisions', 'Bearer new-key']]);
 });

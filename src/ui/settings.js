@@ -78,7 +78,11 @@ export function mountSettings(runtime, { document = globalThis.document, languag
     try { return await runtime[method](...args); }
     catch { if (!disposed) notice.textContent = L('error.other'); return null; }
   }
-  const write = (path, value) => call('updateSettings', patchFor(path, value));
+  async function write(path, value) {
+    const hadKey = !!settings().jev.apiKey;
+    await call('updateSettings', patchFor(path, value));
+    if (!disposed && path.startsWith('jev.') && path !== 'jev.apiKey' && hadKey && !settings().jev.apiKey) testResult.textContent = L('keyCleared');
+  }
   function expand(open) {
     body.hidden = !open; body.style.display = open ? 'block' : 'none'; header.setAttribute('aria-expanded', String(open));
     chevron.classList.toggle('down', !open); chevron.classList.toggle('up', open);

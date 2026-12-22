@@ -35,7 +35,7 @@ Choose a host in **Extensions → Sable Echo → Jev**, paste that provider's ke
 | NanoGPT (`nanogpt`) | `typesafe/jev-1.13` | NanoGPT API key in the Jev key field |
 | Custom (`custom`) | Your model | Your endpoint's key in the Jev key field; also fill endpoint and model |
 
-The key is stored in SillyTavern extension settings and sent only to the chosen host; the miner sends nothing anywhere.
+The key is stored in SillyTavern extension settings and sent only to the chosen host: choosing another host or another custom address clears it. The miner sends nothing anywhere.
 Jev requests go directly from the browser with Bearer authentication. A custom endpoint must support the Jev decisions format and browser requests (CORS).
 Each eligible new reply uses one batched request for the enabled questions: the cleaned latest reply (up to 6,000 characters), the last player message (2,000), and five preceding cleaned narrator replies (1,500 each). No character card, lore, or persona is included.
 Alternative suggestions are separate: when requested, the selected connection profile receives the phrase and trimmed latest reply.

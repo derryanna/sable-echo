@@ -13,6 +13,12 @@ export function resolveHost(settings = {}) {
         apiKey: String(settings.apiKey ?? '').trim() };
 }
 
+/** The host a request would go to; '' while no address is set. A relative address is this SillyTavern itself. */
+export function hostName(settings) {
+    const { endpoint } = resolveHost(settings);
+    try { return endpoint && new URL(endpoint, 'http://this-tavern.invalid').host; } catch { return ''; }
+}
+
 export function JevError(kind, message) {
     const error = new Error(message);
     error.name = 'JevError';
