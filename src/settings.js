@@ -16,6 +16,13 @@ export const DEFAULTS = {
 // The visual keys «Как в Sable Trackers» copies from extension_settings.sableTrackers.visual (SPEC §17.3).
 export const SABLE_VISUAL_KEYS = Object.freeze(['opacity', 'blur', 'fontSize', 'widthVw', 'accent', 'base', 'text', 'radius',
     'motion', 'spacing', 'bgImage', 'bgDim', 'bgFit']);
+/** The keys Echo knows from a Sable Trackers look or theme file. Trackers has an effects level where Echo has the
+ *  animation switch: only «off» turns it off. */
+export function fromSableVisual(source) {
+    const visual = Object.fromEntries(SABLE_VISUAL_KEYS.filter(key => Object.hasOwn(source, key)).map(key => [key, source[key]]));
+    if (typeof source.motion !== 'boolean' && ['off', 'subtle', 'full'].includes(source.effects)) visual.motion = source.effects !== 'off';
+    return visual;
+}
 // Background picture (SPEC §17.2): a base64 png/jpeg/webp data URL or an http(s) URL, at most BG_MAX_LENGTH characters.
 export const BG_MAX_LENGTH = 800000;
 export const BG_FITS = Object.freeze(['cover', 'contain', 'tile']);

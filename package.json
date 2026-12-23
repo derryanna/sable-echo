@@ -1,6 +1,6 @@
 {
   "name": "sable-echo",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "type": "module",
   "description": "SillyTavern extension: hands-on ban list for repeated phrases and rhetorical patterns, with Jev sensors",

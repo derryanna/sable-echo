@@ -80,7 +80,7 @@ The 📌 button in the header pins the panel (`pinned`, off by default, as in Sa
 
 **Sable Trackers hand-off**
 
-When both are installed and the hand-off is on (`handoff: 'sable'`), Echo passes up to eight ban-list items to Sable Trackers if it provides `setExternalSection`, and clears its own injection block to avoid duplication. Disabling injection sends an empty section. If that API is absent, Echo keeps its own block; support on the Sable Trackers side is a separate change. The default is `handoff: 'self'`. Extension authors can use the [public contract](docs/CONTRACT.md).
+Sable Trackers 0.7.4 and newer can carry Echo's ban list in place of its own, so the model gets one list. Switch it on in Echo's settings: «Передавать список в Sable Trackers» / "Hand the list to Sable Trackers" (off by default). Echo keeps its own prompt block when there are more than eight bans or when the trackers do not send the list, so no ban is lost. Extension authors can use the [public contract](docs/CONTRACT.md).
 
 **Troubleshooting**
 

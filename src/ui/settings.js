@@ -6,7 +6,7 @@ import { downscaleImage as shrinkPicture, encodeImageFile as encodePicture } fro
 import { downloadFile } from '../../sable-core/file.js';
 import { readTheme, writeTheme } from '../../sable-core/theme.js';
 import { t } from '../i18n.js';
-import { BG_FITS, BG_MAX_LENGTH, DEFAULTS, normalizeBgImage, normalizeSettings } from '../settings.js';
+import { BG_FITS, BG_MAX_LENGTH, DEFAULTS, fromSableVisual, normalizeBgImage, normalizeSettings } from '../settings.js';
 import { dom, setValue, visualVars } from './drawer.js';
 
 const get = (object, path) => path.split('.').reduce((value, key) => value?.[key], object);
@@ -185,6 +185,7 @@ export function mountSettings(runtime, { document = globalThis.document, languag
 
   const inject = group('inject'); check(inject, 'inject.enabled'); row(inject, 'inject.depth', 'number', { range: [0, 10, 1] });
   row(inject, 'inject.language', 'select', { choices: choices(['en', 'ru']) });
+  check(inject, 'handoff', { toggle: ['sable', 'self'], sub: 'handoffHint' });
 
   const alt = group('alt'), profiles = row(alt, 'altProfileId', 'select'); hint(alt, 'altHint');
 
@@ -279,7 +280,7 @@ export function mountSettings(runtime, { document = globalThis.document, languag
       });
       const raw = readTheme(source, visualKeys);
       if (!raw) throw new Error();
-      const known = Object.fromEntries(visualKeys.filter(id => Object.hasOwn(raw, id)).map(id => [id, raw[id]]));
+      const known = { ...Object.fromEntries(visualKeys.filter(id => Object.hasOwn(raw, id)).map(id => [id, raw[id]])), ...fromSableVisual(raw) };
       if (disposed) return;
       await call('updateSettings', { visual: known }); notice.textContent = L('imported');
     } catch { if (!disposed) notice.textContent = L('invalidTheme'); }

@@ -4,13 +4,15 @@ import { QUESTIONS, questionsFor, buildState, readAnswers, rollingMeans, pattern
 import * as decisions from './bans.js';
 import { buildBlock, estimateTokens, PATTERN_TEXT } from './block.js';
 import { scriptFor, mergeScripts, ownScripts, otherScripts } from './regex.js';
-import { loadSettings, saveSettings, characterRecord, SABLE_VISUAL_KEYS } from './settings.js';
+import { loadSettings, saveSettings, characterRecord, fromSableVisual } from './settings.js';
 import { loadStore, putScore, dropAfter, entries, saveStore, cancelSaveStore } from './store.js';
 
 const narrator = m => m && !m.is_user && !m.is_system;
 const tokens = text => (text.match(/[а-яёa-z]+(?:-[а-яёa-z]+)?/gi) ?? []).map(stem);
 const keyFor = c => (c.stems ?? tokens(c.text).slice(0, 2)).join(' ');
 const errorData = e => ({ kind: e?.kind ?? 'other', message: e?.message ?? String(e) });
+
+const HANDOFF_MAX = 8;
 
 export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date.now, newId, setTimeout = globalThis.setTimeout, clearTimeout = globalThis.clearTimeout } = {}) {
     let ctx = getContext(), settings = loadSettings(ctx), store = loadStore(ctx);
@@ -25,14 +27,16 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
     const configured = () => Object.values(resolveHost(settings.jev)).every(Boolean);
     const latest = () => ctx.chat.findLastIndex(narrator);
     const enabled = () => settings.enabled && !ctx.groupId;
-    const handoff = () => settings.handoff === 'sable' && typeof globalThis.sableTrackers?.setExternalSection === 'function';
+    // Trackers takes at most HANDOFF_MAX items: with more bans Echo keeps its own block, so that none is lost.
+    const handoff = () => settings.handoff === 'sable' && typeof globalThis.sableTrackers?.setExternalSection === 'function'
+        && record().bans.length <= HANDOFF_MAX;
     const preview = () => {
         const text = buildBlock(record(), { language: settings.inject.language, template: settings.prompts.block });
         return { text, tokens: estimateTokens(text) };
     };
     function getBanlist() {
         const bans = record().bans;
-        return [...bans.filter(b => b.kind === 'pattern'), ...bans.filter(b => b.kind !== 'pattern')].slice(0, 8)
+        return [...bans.filter(b => b.kind === 'pattern'), ...bans.filter(b => b.kind !== 'pattern')].slice(0, HANDOFF_MAX)
             .map(b => ({ pattern: b.kind === 'pattern' ? PATTERN_TEXT[settings.language][b.text] : b.text,
                 example: b.kind === 'pattern' ? b.alt : mined.phrases.find(p => !decisions.mergeCandidates(
                     { phrases: [p], openers: [], mined: mined.mined }, { ...decisions.emptyRecord(), bans: [{ ...b, kind: 'phrase' }] }).candidates.length)?.examples[0] ?? '' }));
@@ -43,7 +47,9 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
         if (handedTo && handedTo !== target) handedTo.setExternalSection('banlist', [], { source: 'echo' });
         handedTo = target;
         if (target) target.setExternalSection('banlist', on ? getBanlist() : [], { source: 'echo' });
-        ctx.setExtensionPrompt('sable_echo', on && !handoff() ? preview().text : '', 1, settings.inject.depth, false, 0);
+        // Trackers may hold the list without sending it (section off, state too old): then Echo's own block goes out.
+        const taken = !!target && (target.usesExternal?.('banlist') ?? true);
+        ctx.setExtensionPrompt('sable_echo', on && !taken ? preview().text : '', 1, settings.inject.depth, false, 0);
     }
     function reconcile() {
         const count = store.scores.length;
@@ -247,12 +253,16 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
     bind('MESSAGE_EDITED', () => { reconcile(); rescan(true); });
     bind('CHAT_CHANGED', () => { cancelSaveStore(getContext); epoch++; altOperation++; busy.alternatives = null; ctx = getContext(); settings = loadSettings(ctx); store = loadStore(ctx); activeJev = null; jevError = null; reconcile(); rescan(true); publish(); });
     rescan(); publish();
+    // Trackers starts later and changes its mind with its own settings (its SPEC §40).
+    const onExternal = () => { if (!disposed && settings.handoff === 'sable') publish(); };
+    const page = globalThis.document;
+    page?.addEventListener?.('sable-trackers:external', onExternal);
     const updateSettings = patch => { settings = saveSettings(ctx, patch); rescan(); changed(); };
     // SPEC §17.3: Sable Trackers' look, read-only; only the visual keys Echo knows, normalised on save.
     function importSableVisual() {
         const source = ctx.extensionSettings?.sableTrackers?.visual;
         if (!source || typeof source !== 'object' || Array.isArray(source)) return false;
-        const visual = Object.fromEntries(SABLE_VISUAL_KEYS.filter(key => Object.hasOwn(source, key)).map(key => [key, source[key]]));
+        const visual = fromSableVisual(source);
         if (!Object.keys(visual).length) return false;
         updateSettings({ visual });
         return true;
@@ -275,6 +285,7 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
         dispose() {
             if (disposed) return;
             disposed = true; epoch++;
+            page?.removeEventListener?.('sable-trackers:external', onExternal);
             cancelSaveStore(getContext);
             for (const [source, event, fn] of bindings) source.removeListener(event, fn);
             for (const controller of controllers) controller.abort();

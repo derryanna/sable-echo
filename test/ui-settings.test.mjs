@@ -196,7 +196,7 @@ test('rows follow the Sable Trackers block: captions, checkbox_label, label-left
     ['Основное', 'Jev', 'Майнер', 'В промпт', 'Альтернативы', 'Регексы', 'Внешний вид', '⚠ Опасная зона']);
   // Checkboxes: SillyTavern's own markup, the box first, the caption after it.
   const boxes = all('input[type=checkbox]');
-  assert.equal(boxes.length, 14);
+  assert.equal(boxes.length, 15);
   for (const box of boxes) {
     const row = box.parentElement;
     assert.equal(row.tagName, 'LABEL', box.name);

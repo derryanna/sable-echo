@@ -310,8 +310,14 @@ on every ban change. When `settings.handoff === 'sable'` and
 `globalThis.sableTrackers?.setExternalSection` exists, the runtime calls
 `setExternalSection('banlist', getBanlist(), { source: 'echo' })` after each
 change and publishes an **empty** own block. The Sable Trackers side of this
-contract is a separate change in that repository; v1 of Echo only has to call
-it when present.
+contract is in Sable Trackers 0.7.4 (its SPEC §40). The switch is «Передавать
+список в Sable Trackers» in the prompt group of the settings, off by default.
+
+No ban may get lost on the way, so Echo keeps its own block when there are more
+than 8 bans (then it hands over nothing) or when
+`sableTrackers.usesExternal('banlist')` is false. Echo asks again on every
+publish and on the `sable-trackers:external` event, which Trackers also sends at
+start, since it starts after Echo. Tests: `test/handoff.test.mjs`.
 
 ## 13. Drawer (`src/ui/drawer.js`, `style.css`)
 

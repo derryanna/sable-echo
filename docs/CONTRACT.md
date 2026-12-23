@@ -44,6 +44,7 @@ there is no ready event. Do not require Echo to be installed or read its storage
 With `handoff === 'sable'` and a callable
 `globalThis.sableTrackers?.setExternalSection`, Echo calls
 `setExternalSection('banlist', getBanlist(), { source: 'echo' })` after changes
-and clears its own prompt block. Disabled injection sends `[]`; without that
-API, Echo uses its own block. The receiving Sable Trackers implementation is a
-separate integration.
+and clears its own prompt block while `usesExternal('banlist')` is true (or the
+function is missing). Disabled injection sends `[]`. With more than eight bans,
+or without that API, Echo hands over nothing and uses its own block. Sable
+Trackers has this since 0.7.4 (its SPEC §40).

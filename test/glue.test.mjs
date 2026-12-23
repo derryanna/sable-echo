@@ -365,8 +365,9 @@ test('decisions, registry ordering, reset and handoff transitions use the same r
     assert.equal(r.getBanlist().length, 8);
     assert.equal(r.getBanlist()[0].pattern, 'закрывающий афоризм в конце ответа');
     r.setBlockLanguage('ru'); assert.match(r.preview().text, /Избегай/);
-    r.updateSettings({ handoff: 'sable' }); assert.equal(calls.prompts.at(-1)[1], '');
-    r.updateSettings({ handoff: 'self' }); assert.deepEqual(external.at(-1)[1], []);
+    // Eleven bans do not fit the hand-off: the own block keeps them all.
+    r.updateSettings({ handoff: 'sable' }); assert.equal(calls.prompts.at(-1)[1], r.preview().text); assert.deepEqual(external, []);
+    r.updateSettings({ handoff: 'self' });
     assert.equal(calls.prompts.at(-1)[1], r.preview().text);
     await r.resetCharacter(); assert.deepEqual(r.snapshot().bans, []);
     assert.equal(calls.prompts.at(-1)[1], '');
