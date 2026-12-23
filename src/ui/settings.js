@@ -2,6 +2,9 @@
 // Trackers block: small upper-case group captions, one row per control (label left, control right), SillyTavern's
 // own checkbox_label / text_pole / menu_button markup so the theme styles the controls, compact sliders. Every
 // write goes through the runtime (SPEC §15); nothing here talks to SillyTavern directly.
+import { downscaleImage as shrinkPicture, encodeImageFile as encodePicture } from '../../sable-core/picture.js';
+import { downloadFile } from '../../sable-core/file.js';
+import { readTheme, writeTheme } from '../../sable-core/theme.js';
 import { t } from '../i18n.js';
 import { BG_FITS, BG_MAX_LENGTH, DEFAULTS, normalizeBgImage, normalizeSettings } from '../settings.js';
 import { dom, setValue, visualVars } from './drawer.js';
@@ -30,27 +33,14 @@ export function formatValue(key, value) {
 // Background pictures from a file (SPEC §17.2): long side at most BG_MAX_SIDE px, JPEG at BG_QUALITY.
 export const BG_MAX_SIDE = 1280;
 export const BG_QUALITY = 0.82;
-/** Size that fits within max × max with the same aspect ratio; never upscales, never below 1 px. */
-export function fitWithin(width, height, max = BG_MAX_SIDE) {
-  const scale = Math.min(1, max / Math.max(width, height, 1));
-  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
-}
+export { fitWithin } from '../../sable-core/picture.js';
 /** Draws a decoded picture (anything drawImage takes, with its size) on `canvas`, shrunk to BG_MAX_SIDE, and
  *  returns a JPEG data URL. `fill` paints under the picture first. */
-export function downscaleImage(image, { canvas, fill = DEFAULT_BASE } = {}) {
-  const { width, height } = fitWithin(image.naturalWidth || image.width, image.naturalHeight || image.height);
-  canvas.width = width; canvas.height = height;
-  const context = canvas.getContext('2d');
-  context.fillStyle = fill; context.fillRect(0, 0, width, height);
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(image, 0, 0, width, height);
-  return canvas.toDataURL('image/jpeg', BG_QUALITY);
-}
+export const downscaleImage = (image, { canvas, fill = DEFAULT_BASE } = {}) =>
+  shrinkPicture(image, { canvas, fill, maxSide: BG_MAX_SIDE, quality: BG_QUALITY });
 /** Browser only: decodes an image file and returns it as a shrunk JPEG data URL (downscaleImage). */
-export async function encodeImageFile(file, { document = globalThis.document, fill = DEFAULT_BASE } = {}) {
-  const bitmap = await document.defaultView.createImageBitmap(file);
-  try { return downscaleImage(bitmap, { canvas: document.createElement('canvas'), fill }); } finally { bitmap.close?.(); }
-}
+export const encodeImageFile = (file, { document = globalThis.document, fill = DEFAULT_BASE } = {}) =>
+  encodePicture(file, { document, fill, steps: [[BG_MAX_SIDE, BG_QUALITY]] });
 
 export function mountSettings(runtime, { document = globalThis.document, language, encodeImage = encodeImageFile } = {}) {
   const host = document?.querySelector('#extensions_settings2') ?? document?.querySelector('#extensions_settings');
@@ -277,9 +267,7 @@ export function mountSettings(runtime, { document = globalThis.document, languag
   });
   const file = h('input', { type: 'file', name: 'themeFile', accept: '.json,application/json', hidden: true }); themeRow.append(file);
   button(themeRow, 'export', () => {
-    const url = win.URL.createObjectURL(new win.Blob([JSON.stringify({ format: 'sable-theme', version: 1, visual: settings().visual }, null, 2)], { type: 'application/json' }));
-    const link = h('a', { href: url, download: 'sable-echo-theme.json', hidden: true }); root.append(link); link.click(); link.remove();
-    setTimeout(() => win.URL.revokeObjectURL(url), 1000);
+    downloadFile(document, 'sable-echo-theme.json', writeTheme(settings().visual));
   });
   button(themeRow, 'import', () => file.click());
   // A theme file of either extension: every visual key Echo knows applies (bgImage, bgDim and bgFit included).
@@ -289,10 +277,9 @@ export function mountSettings(runtime, { document = globalThis.document, languag
       const source = typeof selected.text === 'function' ? await selected.text() : await new Promise((resolve, reject) => {
         const reader = new win.FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsText(selected);
       });
-      const data = JSON.parse(source.replace(/^﻿/, '')), raw = data?.visual ?? data;
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error();
+      const raw = readTheme(source, visualKeys);
+      if (!raw) throw new Error();
       const known = Object.fromEntries(visualKeys.filter(id => Object.hasOwn(raw, id)).map(id => [id, raw[id]]));
-      if (!Object.keys(known).length) throw new Error();
       if (disposed) return;
       await call('updateSettings', { visual: known }); notice.textContent = L('imported');
     } catch { if (!disposed) notice.textContent = L('invalidTheme'); }

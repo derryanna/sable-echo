@@ -9,6 +9,7 @@
 // - bans[].sinceReplies: number — narrator replies since the ban, the period of «снова: N за M ответов».
 // - ban / banOpener / banPattern / banText resolve to the new ban id; the undo toast calls unban(id).
 //   (Without it the drawer falls back to the id that appeared in the next snapshot.)
+import { hexToRgb as hexRgb, inkFor } from '../../sable-core/colour.js';
 import { t } from '../i18n.js';
 import { BG_FITS, normalizeBgImage } from '../settings.js';
 
@@ -65,23 +66,9 @@ const ICONS = {
   plus: [['path', { d: 'M12 5v14M5 12h14' }]],
 };
 
-const hexRgb = hex => [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
 const isHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
-/** WCAG 2 relative luminance of '#rrggbb'. */
-export function luminance(hex) {
-  const [r, g, b] = hexRgb(hex).map(value => {
-    const channel = value / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/** Black or white ink ('r,g,b') for text on a colour, whichever has the higher contrast. */
-export function inkFor(hex) {
-  const light = luminance(hex);
-  return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? BLACK : WHITE;
-}
+export { inkFor, luminance } from '../../sable-core/colour.js';
 
 /** Visual settings (SPEC §11) as --st-echo-* properties (null = remove, style.css falls back to the default look)
  *  and data flags. Same names and meaning as Sable Trackers' --st-sable-*, plus --st-echo-chip (chip height).

@@ -1,3 +1,4 @@
+import { createImageCheck } from '../sable-core/picture.js';
 import { normalizeRecord, emptyRecord } from './bans.js';
 import { DEFAULT_THRESHOLDS, QUESTIONS } from './sensors.js';
 import { hostName } from './jev.js';
@@ -18,20 +19,8 @@ export const SABLE_VISUAL_KEYS = Object.freeze(['opacity', 'blur', 'fontSize', '
 // Background picture (SPEC §17.2): a base64 png/jpeg/webp data URL or an http(s) URL, at most BG_MAX_LENGTH characters.
 export const BG_MAX_LENGTH = 800000;
 export const BG_FITS = Object.freeze(['cover', 'contain', 'tile']);
-const DATA_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-// No quotes, parentheses, backslashes, angle brackets or whitespace: the URL goes into CSS url("…").
-const HTTP_IMAGE = /^https?:\/\/[^\s"'()\\<>]+$/i;
-let lastImage;
 /** The picture URL when it is safe inside CSS url("…") and within the limit, else null. */
-export function normalizeBgImage(value) {
-    if (typeof value !== 'string') return null;
-    // One-entry memo: every render and snapshot re-normalises the same (possibly ~800 KB) data URL.
-    if (value === lastImage) return value;
-    const url = value.trim();
-    if (!url || url.length > BG_MAX_LENGTH || !(DATA_IMAGE.test(url) || HTTP_IMAGE.test(url))) return null;
-    if (url === value) lastImage = value;
-    return url;
-}
+export const normalizeBgImage = createImageCheck({ maxLength: BG_MAX_LENGTH });
 // Chip height in px (SPEC §16.3); the v0.1 names migrate to their sizes.
 const CHIP_NAMES = { compact: 28, normal: 36, large: 44 };
 const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};

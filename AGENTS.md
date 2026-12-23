@@ -50,6 +50,7 @@ src/
   i18n.js      ru (default) + en
   ui/drawer.js ui/settings.js
 vendor/jeved/  originals (reference only) + LICENSE
+sable-core/    shared helpers, a copy from the sable-core repository: never edit here (a test checks)
 test/          node:test files, *.test.mjs; test/fakes/st.mjs fakes getContext()
 fixtures/      synthetic chats and reports — NO real roleplay text
 docs/          mockup.html + screenshots (reference)
