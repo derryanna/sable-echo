@@ -1,4 +1,6 @@
 // Wire/read ported from Jeved. Copyright (c) 2026 Jeved contributors. MIT; see vendor/jeved/LICENSE.
+import { hostName as hostOfAddress } from '../sable-core/key.js';
+
 export const HOSTS = {
     rout: { endpoint: 'https://api.rout.my/v1/systemone', model: 'typesafe/jev-latest' },
     openrouter: { endpoint: 'https://openrouter.ai/api/alpha/decisions', model: 'typesafe/jev-1.13' },
@@ -15,8 +17,7 @@ export function resolveHost(settings = {}) {
 
 /** The host a request would go to; '' while no address is set. A relative address is this SillyTavern itself. */
 export function hostName(settings) {
-    const { endpoint } = resolveHost(settings);
-    try { return endpoint && new URL(endpoint, 'http://this-tavern.invalid').host; } catch { return ''; }
+    return hostOfAddress(resolveHost(settings).endpoint, 'http://this-tavern.invalid');
 }
 
 export function JevError(kind, message) {

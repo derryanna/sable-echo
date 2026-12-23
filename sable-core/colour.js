@@ -1,4 +1,4 @@
-// sable-core 0.1.0. This is a copy: edit it in the sable-core repository, not here.
+// sable-core 0.2.0. This is a copy: edit it in the sable-core repository, not here.
 // Which text colour can be read on a background.
 
 /** [r, g, b] (0–255) from '#rrggbb', or null. */

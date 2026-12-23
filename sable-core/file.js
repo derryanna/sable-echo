@@ -1,9 +1,9 @@
-// sable-core 0.1.0. This is a copy: edit it in the sable-core repository, not here.
+// sable-core 0.2.0. This is a copy: edit it in the sable-core repository, not here.
 // Giving the user a file or a text.
 
 /** Offers a download. `content`: text or a Blob. */
 export function downloadFile(document, name, content, { type = 'application/json' } = {}) {
-  const win = document.defaultView;
+  const win = document.defaultView ?? globalThis;
   const blob = typeof content === 'string' ? new win.Blob([content], { type }) : content;
   const url = win.URL.createObjectURL(blob);
   const link = document.createElement('a');

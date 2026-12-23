@@ -1,4 +1,4 @@
-// sable-core 0.1.0. This is a copy: edit it in the sable-core repository, not here.
+// sable-core 0.2.0. This is a copy: edit it in the sable-core repository, not here.
 // Background pictures: is the address safe for CSS, and making a file small enough to live in the settings.
 
 // No quotes, parentheses, backslashes, angle brackets or whitespace: the address goes into CSS url("…").

@@ -2,6 +2,7 @@ import { createImageCheck } from '../sable-core/picture.js';
 import { normalizeRecord, emptyRecord } from './bans.js';
 import { DEFAULT_THRESHOLDS, QUESTIONS } from './sensors.js';
 import { hostName } from './jev.js';
+import { keyAfterMove } from '../sable-core/key.js';
 
 export const DEFAULTS = {
     enabled: true, language: 'ru', miner: { replies: 60, minChars: 200, minDf: 3, top: 12 },
@@ -91,8 +92,7 @@ function merge(base, patch) {
 export function saveSettings(ctx, patch) {
     const previous = normalizeSettings(ctx.extensionSettings.sableEcho), next = normalizeSettings(merge(previous, patch));
     // A key belongs to the host it was typed for: another host never gets it.
-    const from = hostName(previous.jev);
-    if (from && from !== hostName(next.jev) && next.jev.apiKey === previous.jev.apiKey) next.jev.apiKey = '';
+    next.jev.apiKey = keyAfterMove({ host: hostName(previous.jev), key: previous.jev.apiKey }, { host: hostName(next.jev), key: next.jev.apiKey });
     ctx.extensionSettings.sableEcho = next;
     ctx.saveSettingsDebounced();
     return next;

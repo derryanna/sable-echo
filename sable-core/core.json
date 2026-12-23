@@ -1,11 +1,14 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": {
-    "colour.js": "52329d2fd0fdf89ca55bf8790935d7e2e0ca2d02d8af955badc25691a853ee31",
-    "file.js": "dee5fa8e263544c99db2cb9ae44abe527a1eef06bc364342e47d2e617e62e525",
-    "picture.js": "e6e7bf0d29c5a40be20f95ea4caa2c91934fb977db85dcc93f751a792ebe1d9e",
-    "theme.js": "dc538e665a88b2681a7bf3cc53a70ca6dcf772b14b0025b47a1032521c3d8329",
-    "testing/check.mjs": "5d90d9b6638b224ea5e0d80afc19f47cf319ba359531f0925b89ccb05ca8054a",
-    "testing/fake-st.mjs": "13900927b0a49582cfae14848b64142ebd124907bd611d0e02494df5fbe56552"
+    "colour.js": "f84dd7a344216a1a80dff23c86880c4539b4d3f6592be9743577f8fa9e38a45b",
+    "file.js": "a83d7319473fd8e3313837ec803ab0e4b7ca443a5be1d10ea7235f726405caa3",
+    "key.js": "034ce931271e768ff795dbaf90c0057c8cae8ee830e6883e70ff334857448116",
+    "model.js": "37a87302f82ec896493e04172fdebb6b1df0df22f4a8a09c6ac65ce48dd95ee1",
+    "picture.js": "391054e295328677bede104f0534beda96b8c6fa82e7ac1ff71c69c68ac76351",
+    "tags.js": "937ecfc24ab2a870e050a4c22c94645d5ea0420e5347f5dac7d0b2da4c59b4a5",
+    "theme.js": "46d9c89406ee30fa836a6e5997553e0004314707fb6724cc521cb929f9d71197",
+    "testing/check.mjs": "798903889ae7e4f964643c81fe9752a6c8ace59f8db7de0e47754908cf91cc6e",
+    "testing/fake-st.mjs": "f7808d357ce8f7f3fd02e303831fe950f19b2d3364d5bc4ba967970428eb0e04"
   }
 }

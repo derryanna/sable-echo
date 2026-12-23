@@ -1,4 +1,4 @@
-// sable-core 0.1.0. This is a copy: edit it in the sable-core repository, not here.
+// sable-core 0.2.0. This is a copy: edit it in the sable-core repository, not here.
 // The theme file that Trackers and Echo share: { format: 'sable-theme', version: 1, visual }.
 
 export const THEME_FORMAT = 'sable-theme';

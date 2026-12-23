@@ -1,4 +1,6 @@
 // Ported from Jeved. Copyright (c) 2026 Jeved contributors. MIT; see vendor/jeved/LICENSE.
+import { HELPER_TAGS, removeBlocks } from '../sable-core/tags.js';
+
 const RU_STOP = ('и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне было вот от меня еще нет о из ему ' +
     'теперь когда даже ну ли если уже или ни быть был него до вас нибудь опять уж вам ведь там потом себя ей может они тут где есть надо ней для мы тебя их ' +
     'чем была сам чтоб без будто чего раз тоже себе под будет ж тогда кто этот того потому этого какой ним здесь этом один почти мой тем чтобы нее были куда ' +
@@ -8,6 +10,8 @@ const EN_STOP = ('the a an and or but of to in on at by for with from as is are 
     'their him you your i me my we our us not no so if then than too very just into onto over under out up down off about after before again through ' +
     'there here where when while who whom which what why how all any both each few more most other some such only own same can will would could should ' +
     'do does did done have has had having s t').split(' ');
+// Blocks that are not the story: the shared list and what Echo's readers put into replies.
+const SKIPPED = [...HELPER_TAGS, 'style', 'script', 'info', 'state', 'tracker', 'mood', 'world_state'];
 const STOP = new Set([...RU_STOP, ...EN_STOP]);
 
 const RU_END = /(ами|ями|ого|его|ому|ему|ыми|ими|ешь|ишь|ете|ите|ала|яла|или|ыли|ило|ыло|ало|ела|ели|ело|ула|ули|уло|ая|яя|ое|ее|ые|ие|ый|ий|ой|ым|им|ом|ем|ах|ях|ов|ев|ей|ам|ям|ую|юю|ть|ла|ло|ли|ил|ыл|ал|ел|ул|ся|сь|а|я|о|е|ы|и|у|ю|ь|й)$/;
@@ -30,9 +34,7 @@ export const sentences = text => (text.match(/[^.!?…\n]+(?:[.!?…]+["»”)]*
 const words = sentence => (sentence.toLowerCase().replace(/ё/g, 'е').match(/[а-яa-z]+(?:-[а-яa-z]+)?/g) || []);
 
 export function cleanReply(raw) {
-    let text = String(raw ?? '')
-        .replace(/<!--[\s\S]*?-->/g, '')
-        .replace(/<(style|script|details|plan|info|think|thinking|sable_state|state|tracker|mood|blocks|world_state|checklist)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    let text = removeBlocks(String(raw ?? '').replace(/<!--[\s\S]*?-->/g, ''), SKIPPED)
         .replace(/```[\s\S]*?```/g, '')
         .replace(/!\[[^\]]*\](?:\((?:[^()\n]|\([^()\n]*\))*\)|\[[^\]]*\])/g, '')
         .replace(/<[^>]+>/g, '').trim();

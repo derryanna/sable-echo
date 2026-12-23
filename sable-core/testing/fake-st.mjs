@@ -1,4 +1,4 @@
-// sable-core 0.1.0. This is a copy: edit it in the sable-core repository, not here.
+// sable-core 0.2.0. This is a copy: edit it in the sable-core repository, not here.
 // A pretend SillyTavern for tests in Node. Never imported by an extension at runtime.
 
 export function deferred() {

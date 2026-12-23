@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "derryanna",
-    "version": "0.5.3",
+    "version": "0.5.4",
     "homePage": "https://github.com/derryanna/sable-echo",
     "auto_update": true,
     "minimum_client_version": "1.18.0"

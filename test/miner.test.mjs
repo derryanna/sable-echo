@@ -123,3 +123,7 @@ test('countMatches counts replies the pattern string hits and respects the word 
     assert.equal(countMatches('/(/gi', ['x']), 0);
     assert.equal(countMatches(re, []), 0);
 });
+
+test('cleanReply removes the story secrets of Sable Trackers', () => {
+    assert.equal(cleanReply('A door opened.<sable_secrets>+ T1: a hidden heir | hidden from: Nora</sable_secrets>'), 'A door opened.');
+});

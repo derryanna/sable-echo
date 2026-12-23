@@ -1,4 +1,5 @@
 import { cleanReply, narratorTexts, mineRepeats, stem, hashText, regexFor, countMatches } from './miner.js';
+import { answerText, askModel, listProfiles } from '../sable-core/model.js';
 import { ask, resolveHost } from './jev.js';
 import { QUESTIONS, questionsFor, buildState, readAnswers, rollingMeans, patternRows, colourFor } from './sensors.js';
 import * as decisions from './bans.js';
@@ -23,7 +24,7 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
     const subscribers = new Set(), controllers = new Set(), requests = new Set(), bindings = [];
     const avatar = () => ctx.characters?.[ctx.characterId]?.avatar ?? null;
     const record = () => characterRecord(settings, avatar());
-    const profiles = () => (ctx.extensionSettings.connectionManager?.profiles ?? []).filter(p => p.mode === 'cc');
+    const profiles = () => listProfiles(ctx).filter(p => p.cc);
     const configured = () => Object.values(resolveHost(settings.jev)).every(Boolean);
     const latest = () => ctx.chat.findLastIndex(narrator);
     const enabled = () => settings.enabled && !ctx.groupId;
@@ -213,21 +214,16 @@ export function createRuntime(getContext, { fetch = globalThis.fetch, now = Date
         const controller = new AbortController(), start = now();
         const operation = ++altOperation, currentEpoch = epoch;
         controllers.add(controller); busy.alternatives = id; notify();
-        const timeoutError = Object.assign(new Error('Alternatives request timed out'), { kind: 'timeout' });
-        let rejectAbort;
-        const aborted = new Promise((resolve, reject) => { rejectAbort = () => reject(controller.signal.reason); });
-        controller.signal.addEventListener('abort', rejectAbort, { once: true });
-        const timer = setTimeout(() => controller.abort(timeoutError), 30000);
         try {
             const messages = [{ role: 'system', content: `You suggest replacements for a repeated phrase in roleplay prose. Answer with exactly three short alternatives in ${settings.language === 'ru' ? 'Russian' : 'English'}, one per line, no numbering, no quotes.` },
                 { role: 'user', content: `Phrase: «${b.text}». Context (last reply, trimmed):\n${cleanReply(ctx.chat[latest()]?.mes).slice(0, 6000)}` }];
-            const response = await Promise.race([aborted, ctx.ConnectionManagerRequestService.sendRequest(profile.id, messages, 120,
-                { stream: false, signal: controller.signal, extractData: true, includePreset: false, includeInstruct: false })]);
+            const response = await askModel(ctx, { profileId: profile.id, messages, maxTokens: 120, controller, timeoutMs: 30000,
+                options: { includeInstruct: false } });
             if (disposed || currentEpoch !== epoch || operation !== altOperation) return [];
-            return String(typeof response === 'string' ? response : response?.content ?? '').split(/\r?\n/)
+            return answerText(response).split(/\r?\n/)
                 .map(s => s.trim().replace(/^(?:\d+[.)]\s*|[-*]\s*)/, '').replace(/^["'«“]+|["'»”]+$/g, '').trim()).filter(Boolean).slice(0, 3);
         } catch (e) { addLog({ kind: 'alt', ms: now() - start, status: 'failed', error: errorData(e) }); return []; }
-        finally { clearTimeout(timer); controller.signal.removeEventListener('abort', rejectAbort); controllers.delete(controller); if (operation === altOperation) busy.alternatives = null; notify(); }
+        finally { controllers.delete(controller); if (operation === altOperation) busy.alternatives = null; notify(); }
     }
     async function testJev() {
         const start = now(), controller = new AbortController(); controllers.add(controller);
